@@ -1,16 +1,12 @@
 # AIRCITY 管理サイト
 
-公開エリアの仮想カメラと Axiom の操作ログを閲覧できます。カメラはアバターの位置・向きから固定視点の簡易3Dビューを描画します。ログは認証、エラー、設定変更、新規登録、アカウント削除で絞り込めます。
+ダッシュボード、ユーザー管理、BAN、通報、Axiom のアクセスログ、停止設定を備えた AIRCITY の管理画面です。管理画面の構成と権限分離は [Chanpro 管理サイト](https://github.com/minatopi/chanpro-gather-management) を参考にしています。
 
-## 設定
+## 公開
 
-1. Axiom にログ用データセットを作成します。
-2. AIRCITY の Worker に、書き込み用 `AXIOM_INGEST_TOKEN`、読み取り用 `AXIOM_QUERY_TOKEN`、32文字以上のランダムな `ADMIN_MONITOR_KEY` をシークレットとして登録します。
-3. Worker の変数 `AXIOM_DATASET` にデータセット名を設定します。既定値は `aircity-audit` です。EU のデータセットでは `AXIOM_EDGE=eu-central-1.aws.edge.axiom.co` を設定します。
-4. Worker をデプロイし、このリポジトリのルートを GitHub Pages に公開します。管理サイトのオリジンを Worker の `FRONTEND_ORIGINS` に加えてください。既定値は `https://minatopi.github.io` です。
-5. 管理画面に Worker URL と管理キーを入力します。
+1. AIRCITY の D1 マイグレーションを適用します。
+2. Worker に `ADMIN_FULL_PASSWORD`、`ADMIN_VIEW_PASSWORD`、32文字以上の独立した `ADMIN_SESSION_SECRET` をシークレットとして設定します。固定パスワードは別々に設定してください。
+3. Worker に Axiom の `AXIOM_INGEST_TOKEN`、`AXIOM_QUERY_TOKEN` とデータセット名 `AXIOM_DATASET` を設定します。既定のデータセット名は `aircity-audit` です。
+4. Worker を再デプロイし、このリポジトリのルートを GitHub Pages で公開します。管理画面は AIRCITY 本番 Worker に接続します。別オリジンで公開する場合は Worker の `FRONTEND_ORIGINS` に追加します。
 
-ログの転送・検索は Worker が実行します。操作ログにパスワード、招待コード、チャット本文、アバター画像は含まれません。
-
-UI 参考 [Chanpro 管理サイト](https://github.com/minatopi/chanpro-gather-management)
-API 参考 [Axiom へのログ送信](https://axiom.co/docs/restapi/ingest)
+AIRCITY のユーザー名とパスワードに加え、管理用の固定パスワードを入力します。全権限の固定パスワードでサインインした管理者は、ユーザー別に閲覧セッションの権限を編集できます。管理セッションは D1 で管理し、署名と有効期限を API 側で確認します。
