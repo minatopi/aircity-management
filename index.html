@@ -20,6 +20,20 @@ td,th{text-align:left;border-bottom:1px solid #e7ecf3;padding:9px}th{background:
 dialog{width:min(500px,95vw);border:1px solid #dce4f5;border-radius:10px;padding:19px;color:inherit}
 dialog::backdrop{background:#16223a77}#notice,#login-error{color:#a02a45}
 @media(max-width:740px){main{display:block}nav{display:flex;overflow:auto;padding:7px}nav button{width:auto;white-space:nowrap;margin:0}section{padding:14px}.grid{grid-template-columns:1fr 1fr}#login{margin:16px}}
+:root{color-scheme:light;--ink:#1c2942;--nav:#162341;--accent:#3156b4;--line:#e4e9f2}
+body{background:#f3f6fb;color:var(--ink)}header{min-height:64px;padding:12px 24px}
+main{grid-template-columns:218px minmax(0,1fr)}
+nav{background:var(--nav);padding:20px 13px}nav button{padding:11px 12px;border-radius:7px}
+nav button:hover{background:#26395f}nav button[aria-current=page]{background:#3758ab}
+main>section{width:100%;max-width:1440px;margin:0 auto;padding:24px clamp(15px,3vw,40px)}
+.page-head{padding:4px 0 16px;border-bottom:1px solid var(--line);margin-bottom:15px}.page-head h1{margin:0 0 6px;font-size:27px}.page-head p{margin:0;color:#5d6c87}
+.controls{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px}
+.table{padding:0;border-color:var(--line)}thead th{position:sticky;top:0;background:#edf2f9;color:#394c6d;font-size:12px}
+tbody tr:nth-child(even){background:#f8fafd}td,th{padding:11px 13px}.empty{padding:25px;text-align:center;color:#62718b}
+.status-badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px}
+.success-badge{background:#e1f4ec;color:#126744}.error-badge{background:#ffe8ed;color:#a12647}.result-summary{font-size:12px;color:#536681}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #4c70df;outline-offset:2px}
+@media(max-width:740px){main>section{padding:13px}.page-head h1{font-size:21px}header{padding:10px 13px}nav{padding:8px}nav button{padding:8px}}
 </style>
 <header><b>AIRCITY 管理サイト</b><div><span id="identity"></span> <button id="logout" hidden>ログアウト</button></div></header>
 <section id="login">
@@ -32,13 +46,13 @@ dialog::backdrop{background:#16223a77}#notice,#login-error{color:#a02a45}
 </form></section>
 <main id="management" hidden>
 <nav aria-label="管理メニュー" id="nav"></nav>
-<section><h1 id="title"></h1><p id="notice" role="status"></p><div id="content"></div></section>
+<section><div class="page-head"><h1 id="title"></h1><p id="page-description"></p></div><p id="notice" role="status"></p><div id="content"></div></section>
 </main>
 <dialog id="detail"><form id="detail-form"></form></dialog>
 <script type="module">
 const worker = 'https://aircity.s-minamio61.workers.dev';
 const $=id=>document.getElementById(id);
-const labels={dashboard:'ダッシュボード',users:'ユーザー',bans:'BAN 管理',reports:'報告・通報',logs:'アクセスログ',settings:'停止設定',
+const labels={dashboard:'ダッシュボード',users:'ユーザー',bans:'BAN 管理',reports:'報告・通報',logs:'操作ログ',history:'移動履歴',settings:'停止設定',
  auth:'認証',error:'エラー',register:'新規登録',delete:'アカウント削除',member:'一般',admin:'管理者',developer:'開発者'};
 let token=sessionStorage.getItem('aircity-management-session') || '', profile, current, revision=0;
 function node(tag,text){
@@ -83,8 +97,8 @@ async function enter(){
  profile=await api('profile');
  $('login').hidden=true;$('management').hidden=false;$('logout').hidden=false;
  $('identity').textContent=profile.name+(profile.mode==='full'?' · 全権限':' · 閲覧権限');
- $('nav').replaceChildren(...['dashboard','users','bans','reports','logs','settings'].filter(page=>
-  page==='dashboard'||profile.access[page]!=='none').map(page=>{
+ $('nav').replaceChildren(...['dashboard','users','bans','reports','logs','history','settings'].filter(page=>
+  page==='dashboard'||profile.access[page==='history'?'logs':page]!=='none').map(page=>{
    const control=button(labels[page],()=>show(page));control.dataset.page=page;return control;
   }));
  await show('dashboard');
@@ -100,12 +114,23 @@ $('login-form').onsubmit=async event=>{
  }catch(error){reset();$('login-error').textContent=error.message;}finally{submit.disabled=false;}
 };
 $('logout').onclick=async()=>{try{await api('logout','POST',{});}finally{reset();}};
-const panels={dashboard,users,bans,reports,logs,settings};
+const descriptions={
+ dashboard:'ユーザーとサービスの稼働状況を確認します。',
+ users:'ユーザーを検索し、権限や利用制限を確認します。',
+ bans:'アカウントとIPの利用制限を確認します。',
+ reports:'受け取った通報と対応状況を確認します。',
+ logs:'認証・設定変更などの操作結果を確認します。',
+ history:'離陸、着陸、チューブによるドーム間移動を確認します。',
+ settings:'ログインや新規登録の稼働状態を変更します。'
+};
+const panels={dashboard,users,bans,reports,logs,history,settings};
 async function show(page){
  current=page;revision++;
  const run=revision;$('title').textContent=labels[page];
  for(const link of $('nav').children)link.setAttribute('aria-current',link.dataset.page===page?'page':'false');
- const screen=node('div');$('content').replaceChildren(screen);
+ const screen=element('div',{class:'panel-body'});
+ $('page-description').textContent=descriptions[page] || '';
+ $('content').replaceChildren(screen);
  $('notice').textContent='読み込み中…';
  try{await panels[page](screen);if(run===revision)$('notice').textContent='';}
  catch(error){if(run===revision)$('notice').textContent=error.message;}
@@ -115,6 +140,10 @@ function table(head,rows){
  const outer=element('div',{class:'card table'}), t=node('table');
  const header=node('thead'), heading=node('tr'); heading.append(...head.map(text=>node('th',text)));header.append(heading);
  const body=node('tbody');
+ if (!rows.length) {
+  const tr=node('tr'), td=node('td','該当するデータがありません。');
+  td.colSpan=head.length;td.className='empty';tr.append(td);body.append(tr);
+ }
  for(const row of rows){const line=node('tr');for(const value of row){const cell=node('td');cell.append(value instanceof Node?value:String(value??''));line.append(cell);}body.append(line);}
  t.append(header,body);outer.append(t);return outer;
 }
@@ -198,9 +227,35 @@ async function logs(screen){
  let generation=0;
  async function load(){
   const seq=++generation, data=await api('logs?category='+category.value+'&hours='+hours.value);
-  if(seq===generation)results.replaceChildren(table(['日時','分類','操作','HTTP'],data.rows.map(row=>[timestamp(row._time),labels[row.category]||row.category,row.action,row.status])));
+  if(seq===generation)results.replaceChildren(table(['日時','分類','操作','HTTP'],data.rows.map(row=>[timestamp(row._time),row.category==='settings'?'設定変更':labels[row.category]||row.category,row.action,
+    elementStatus(row.status)])));
  }
  category.onchange=hours.onchange=()=>perform(load);screen.append(controls(category,hours,button('再読み込み',load)),results);
+ await load();
+}
+function elementStatus(status) {
+ const badge=element('span',{class:'status-badge ' + (status>=400?'error-badge':'success-badge')});
+ badge.textContent=status;
+ return badge;
+}
+async function history(screen) {
+ const kind=select([['','すべての移動'],['takeoff','離陸'],['landing','着陸'],['dome','ドーム通過']],'');
+ const hours=select([['1','過去1時間'],['24','過去24時間'],['168','過去7日間']],'24');
+ kind.setAttribute('aria-label','移動の種類');hours.setAttribute('aria-label','表示期間');
+ const result=node('div'), summary=element('p',{class:'result-summary'});
+ const types={takeoff:'離陸',landing:'着陸',dome:'ドーム通過'};
+ let sequence=0;
+ async function load(){
+  const run=++sequence;
+  const {rows}=await api('history?kind='+encodeURIComponent(kind.value)+'&hours='+hours.value);
+  if(run!==sequence)return;
+  summary.textContent=rows.length+' 件';
+  result.replaceChildren(table(['日時','ユーザー','種類','出発地','到着地','レーン'],rows.map(row=>[
+    timestamp(row.time),row.user,types[row.kind],row.origin||'—',row.destination||'—',row.lane||'—'
+  ])));
+ }
+ kind.onchange=hours.onchange=()=>perform(load);
+ screen.append(controls(kind,hours,button('再読み込み',load)),summary,result);
  await load();
 }
 async function settings(screen){

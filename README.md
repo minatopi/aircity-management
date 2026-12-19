@@ -1,6 +1,6 @@
 # AIRCITY 管理サイト
 
-ダッシュボード、ユーザー管理、BAN、通報、Axiom のアクセスログ、停止設定を備えた AIRCITY の管理画面です。管理画面の構成と権限分離は [Chanpro 管理サイト](https://github.com/minatopi/chanpro-gather-management) を参考にしています。
+ダッシュボード、ユーザー管理、BAN、通報、Axiom の操作ログ、D1 の移動履歴、停止設定を備えた AIRCITY の管理画面です。管理画面の構成と権限分離は [Chanpro 管理サイト](https://github.com/minatopi/chanpro-gather-management) を参考にしています。
 
 ## 公開
 
@@ -17,3 +17,5 @@ AIRCITY のユーザー名とパスワードに加え、管理用の固定パス
 シークレットは、管理画面が接続する本番 Worker `aircity`（`https://aircity.s-minamio61.workers.dev`）の実行環境に登録します。AIRCITY リポジトリで `npx wrangler secret list` を実行すると、対象 Worker のシークレット名を確認できます。
 
 `ADMIN_SESSION_SECRET` は署名鍵です。管理画面に入力する固定パスワードには `ADMIN_FULL_PASSWORD` または `ADMIN_VIEW_PASSWORD` を使います。署名鍵には32バイト以上のランダムな値を設定してください。
+
+移動履歴では、離陸、着陸、チューブによるドーム通過を確認できます。開くには操作ログの閲覧権限が必要です。
