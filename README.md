@@ -10,3 +10,10 @@
 4. Worker を再デプロイし、このリポジトリのルートを GitHub Pages で公開します。管理画面は AIRCITY 本番 Worker に接続します。別オリジンで公開する場合は Worker の `FRONTEND_ORIGINS` に追加します。
 
 AIRCITY のユーザー名とパスワードに加え、管理用の固定パスワードを入力します。全権限の固定パスワードでサインインした管理者は、ユーザー別に閲覧セッションの権限を編集できます。管理セッションは D1 で管理し、署名と有効期限を API 側で確認します。
+
+
+## 管理セッションの設定エラー
+
+シークレットは、管理画面が接続する本番 Worker `aircity`（`https://aircity.s-minamio61.workers.dev`）の実行環境に登録します。AIRCITY リポジトリで `npx wrangler secret list` を実行すると、対象 Worker のシークレット名を確認できます。
+
+`ADMIN_SESSION_SECRET` は署名鍵です。管理画面に入力する固定パスワードには `ADMIN_FULL_PASSWORD` または `ADMIN_VIEW_PASSWORD` を使います。署名鍵には32バイト以上のランダムな値を設定してください。

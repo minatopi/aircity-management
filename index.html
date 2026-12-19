@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -68,7 +68,11 @@ async function api(path,method='GET',body){
   ...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})
  },body:body?JSON.stringify(body):undefined});
  const data=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(data?.error || '操作できませんでした（HTTP '+response.status+'）。');
+ if(!response.ok){
+  const message=data?.error || '操作できませんでした（HTTP '+response.status+'）。';
+  const setup=typeof data?.code==='string' && data.code.startsWith('ADMIN_');
+  throw new Error(setup ? message+' 接続先 '+worker : message);
+ }
  return data;
 }
 function reset(){
