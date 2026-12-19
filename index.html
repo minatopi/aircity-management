@@ -1,0 +1,140 @@
+﻿<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIRCITY 管理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1324;color:#e4ebfb;font:14px system-ui,sans-serif}header{padding:17px 26px;border-bottom:1px solid #283551;background:#111b30;display:flex;justify-content:space-between;align-items:center}header b{letter-spacing:.13em}small{color:#a3afc7}main{max-width:1280px;margin:auto;display:grid;grid-template-columns:200px 1fr;min-height:85vh}nav{padding:23px 13px;border-right:1px solid #293553}nav button{display:block;width:100%;text-align:left;margin-bottom:5px}button,input,select{font:inherit;color:inherit;background:#182641;border:1px solid #3a4c72;border-radius:7px;padding:8px 11px}button{cursor:pointer}button[aria-pressed=true],button.primary{background:#364aa5;border-color:#7187f8}section{padding:25px;min-width:0}h1{margin:0 0 14px;font-size:26px}p{color:#a7b7d1}label{display:grid;gap:5px;margin:11px 0}form{max-width:430px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.frame{border:1px solid #344065;border-radius:12px;overflow:hidden;background:#101a34}canvas{width:100%;display:block;aspect-ratio:2/1}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid #293859}th{color:#a7b7d1}td:first-child{font-variant-numeric:tabular-nums}.table-wrap{overflow:auto}.error{color:#ffabb5}[hidden]{display:none!important}@media(max-width:650px){main{display:block}nav{display:flex;border:0;gap:6px}nav button{width:auto}section{padding:12px}header{padding:13px}}
+</style>
+<header><b>AIRCITY 管理</b><div><small id="connection">未接続</small> <button id="logout" hidden>切断</button></div></header>
+<main>
+<nav id="navigation" hidden aria-label="管理メニュー"><button id="camera-tab" aria-pressed="true">監視カメラ</button><button id="log-tab" aria-pressed="false">操作ログ</button></nav>
+<section id="login"><h1>管理者接続</h1>
+<form id="login-form">
+<label>Worker URL<input id="worker" type="url" value="https://aircity.s-minamio61.workers.dev" required></label>
+<label>管理キー<input id="key" type="password" minlength="32" autocomplete="off" required></label>
+<button class="primary">接続</button>
+</form><p id="login-error" class="error" role="alert"></p></section>
+<section id="cameras" hidden><h1>監視カメラ</h1>
+<p>公共エリアの参加者位置を、固定カメラの簡易3Dビューに表示します。</p>
+<div class="controls"><select id="camera" aria-label="カメラ"><option value="central">中央広場</option><option value="tower">中央塔</option><option value="west">ルーメン庭園</option><option value="east">プリズム展望台</option></select>
+<input id="room" aria-label="ルーム名" value="commons" maxlength="48"><button id="apply-room">ルームを表示</button></div>
+<div class="frame"><canvas width="960" height="480" id="feed" aria-label="仮想都市の固定カメラ映像"></canvas></div><p id="camera-status" role="status"></p></section>
+<section id="logs" hidden><h1>操作ログ</h1>
+<div class="controls"><select id="category" aria-label="ログ分類"><option value="">すべて</option><option value="auth">認証</option><option value="error">エラー</option><option value="settings">設定変更</option><option value="register">新規登録</option><option value="delete">アカウント削除</option></select><button id="refresh-log">再読み込み</button></div>
+<p id="log-status" role="status"></p><div class="table-wrap"><table><thead><tr><th>日時</th><th>分類</th><th>操作</th><th>HTTP</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let origin='', token='', tab='camera', room='commons', revision=0;
+const views={
+ central:{x:0,z:0,y:0,r:105,scale:3.5,low:-5,high:42},
+ tower:{x:0,z:0,y:27,r:29,scale:6,low:8,high:90},
+ west:{x:-180,z:0,y:18,r:34,scale:8,low:12,high:63},
+ east:{x:180,z:0,y:30,r:34,scale:8,low:23,high:72}
+};
+const labels={auth:'認証',error:'エラー',settings:'設定変更',register:'新規登録',delete:'アカウント削除',
+ login:'ログイン',logout:'ログアウト',dome:'ドーム設定',invite:'招待設定',avatar:'アバター設定',request:'API リクエスト',
+ 'account/delete':'アカウント削除','admin/session':'管理者認証'};
+async function api(path,method='GET'){
+ const response=await fetch(origin+'/api/admin/'+path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store'});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw new Error(data?.error || '接続に失敗しました。');
+ return data;
+}
+$('login-form').onsubmit=async event=>{
+ event.preventDefault();
+ const submit=event.submitter; submit.disabled=true;
+ try{
+  const url=new URL($('worker').value);
+  if(url.protocol!=='https:' || url.username || url.password || url.pathname!=='/' || url.search || url.hash) throw new Error('HTTPS の Worker URL を入力してください。');
+  origin=url.origin; token=$('key').value;
+  await api('session','POST');
+  revision++;
+  $('key').value='';
+  $('connection').textContent='接続中';
+  $('login').hidden=true; $('navigation').hidden=false; $('logout').hidden=false;
+  select('camera');
+ }catch(error){token='';$('login-error').textContent=error.message;}
+ finally{submit.disabled=false;}
+};
+$('logout').onclick=()=>{
+ revision++;token=''; $('key').value='';
+ for(const id of ['navigation','cameras','logs','logout'])$(id).hidden=true;
+ $('login').hidden=false;$('connection').textContent='未接続';
+};
+function select(next){
+ tab=next;
+ for(const id of ['camera','log'])$(id+'-tab').setAttribute('aria-pressed',id===next);
+ $('cameras').hidden=next!=='camera';$('logs').hidden=next!=='log';
+ if(next==='camera')refreshCamera();else refreshLog();
+}
+$('camera-tab').onclick=()=>select('camera');
+$('log-tab').onclick=()=>select('log');
+$('apply-room').onclick=()=>{
+ const name=$('room').value.trim()||'commons';
+ if(!/^[\w-]{1,48}$/.test(name)){$('camera-status').textContent='ルーム名を確認してください。';return;}
+ room=name;refreshCamera();
+};
+$('camera').onchange=refreshCamera;
+$('category').onchange=refreshLog;
+$('refresh-log').onclick=refreshLog;
+const context=$('feed').getContext('2d');
+function draw(players,view){
+ const ctx=context,w=960,h=480;
+ const projection=(x,y,z)=>[w/2+(x-z)*view.scale*.707,h*.48+(x+z)*view.scale*.35-y*view.scale*.75];
+ const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#172e54');bg.addColorStop(1,'#091328');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ const ground=projection(0,0,0);
+ ctx.beginPath();ctx.ellipse(...ground,view.r*view.scale,view.r*view.scale*.49,0,0,Math.PI*2);
+ ctx.fillStyle='#263d65';ctx.fill();ctx.strokeStyle='#83cbed';ctx.lineWidth=2;ctx.stroke();
+ const line=(a,b,color)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.strokeStyle=color;ctx.stroke();};
+ for(let i=-view.r;i<=view.r;i+=view.r/8){
+  const radius=Math.sqrt(Math.max(0,view.r**2-i**2));
+  line(projection(i,0,-radius),projection(i,0,radius),'#385880');
+  line(projection(-radius,0,i),projection(radius,0,i),'#385880');
+ }
+ if(view.x===0){
+  const bottom=projection(0,-view.y,0), top=projection(0,60-view.y,0);
+  line(bottom,top,'#b3e6ff');
+  for(const height of [17,32,46,59]){const center=projection(0,height-view.y,0);ctx.beginPath();ctx.ellipse(...center,29*view.scale,12*view.scale,0,0,Math.PI*2);ctx.strokeStyle='#587aac';ctx.stroke();}
+ }
+ for(const {id,position:[x,y,z,heading]} of players){
+  const [px,py]=projection(x-view.x,y-view.y,z-view.z);
+  if(px<0||px>w||py<0||py>h)continue;
+  ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fillStyle='#7efcce';ctx.fill();
+  const ahead=projection(x-view.x-Math.sin(heading)*3,y-view.y,z-view.z-Math.cos(heading)*3);
+  line([px,py],ahead,'#7efcce');
+  ctx.fillStyle='#e5f9ff';ctx.font='12px monospace';ctx.fillText(id,px+9,py-7);
+ }
+}
+async function refreshCamera(){
+ if(!token||tab!=='camera')return;
+ const current=revision, selected=$('camera').value, currentRoom=room;
+ try{
+  const snapshot=await api('cameras?room='+encodeURIComponent(currentRoom));
+  if(revision!==current||tab!=='camera'||selected!==$('camera').value||room!==currentRoom)return;
+  const view=views[selected], visible=snapshot.players.filter(({position:[x,y,z]})=>Math.hypot(x-view.x,z-view.z)<=view.r && y>=view.low && y<=view.high);
+  draw(visible,view);
+  $('camera-status').textContent=visible.length+' 人 · '+new Date(snapshot.time).toLocaleTimeString('ja-JP');
+ }catch(error){if(revision===current)$('camera-status').textContent=error.message;}
+}
+async function refreshLog(){
+ if(!token||tab!=='log')return;
+ const current=revision, category=$('category').value;
+ $('log-status').textContent='読み込み中…';
+ try{
+  const {rows}=await api('logs?category='+encodeURIComponent(category));
+  if(revision!==current||tab!=='log'||$('category').value!==category)return;
+  $('rows').replaceChildren(...rows.map(row=>{
+   const tr=document.createElement('tr');
+   for(const value of [new Date(row._time).toLocaleString('ja-JP'),labels[row.category]||row.category,labels[row.action]||row.action,row.status]){
+    const td=document.createElement('td');td.textContent=value??'';tr.append(td);
+   }
+   return tr;
+  }));
+  $('log-status').textContent='過去24時間 · '+rows.length+' 件';
+ }catch(error){if(revision===current)$('log-status').textContent=error.message;}
+}
+setInterval(refreshCamera,2000);
+</script>
