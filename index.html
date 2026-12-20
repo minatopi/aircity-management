@@ -34,6 +34,20 @@ tbody tr:nth-child(even){background:#f8fafd}td,th{padding:11px 13px}.empty{paddi
 .success-badge{background:#e1f4ec;color:#126744}.error-badge{background:#ffe8ed;color:#a12647}.result-summary{font-size:12px;color:#536681}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #4c70df;outline-offset:2px}
 @media(max-width:740px){main>section{padding:13px}.page-head h1{font-size:21px}header{padding:10px 13px}nav{padding:8px}nav button{padding:8px}}
+@media(max-width:740px){
+ header{gap:10px;align-items:flex-start}header>div{min-width:0;overflow-wrap:anywhere}
+ nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px}
+ nav button{width:100%;min-height:44px;text-align:center;white-space:normal}
+ button,input,select,textarea{font-size:16px}button{min-height:44px}
+ .controls>*{max-width:100%}
+ .table{overflow:visible;border:0;background:transparent}
+ table,tbody{display:block;white-space:normal}
+ thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ tbody tr,tbody tr:nth-child(even){display:block;background:#fff;border:1px solid var(--line);border-radius:9px;margin:0 0 10px;padding:5px 10px}
+ td{display:grid;grid-template-columns:minmax(65px,28%) minmax(0,1fr);gap:10px;padding:8px 2px;overflow-wrap:anywhere}
+ td::before{content:attr(data-label);font-size:12px;font-weight:700;color:#536681}
+ td:last-child{border-bottom:0}td.empty{display:block}
+}
 </style>
 <header><b>AIRCITY 管理サイト</b><div><span id="identity"></span> <button id="logout" hidden>ログアウト</button></div></header>
 <section id="login">
@@ -144,7 +158,7 @@ function table(head,rows){
   const tr=node('tr'), td=node('td','該当するデータがありません。');
   td.colSpan=head.length;td.className='empty';tr.append(td);body.append(tr);
  }
- for(const row of rows){const line=node('tr');for(const value of row){const cell=node('td');cell.append(value instanceof Node?value:String(value??''));line.append(cell);}body.append(line);}
+ for(const row of rows){const line=node('tr');for(const [index,value] of row.entries()){const cell=node('td');cell.dataset.label=head[index];cell.append(value instanceof Node?value:String(value??''));line.append(cell);}body.append(line);}
  t.append(header,body);outer.append(t);return outer;
 }
 async function dashboard(screen){
@@ -227,7 +241,7 @@ async function logs(screen){
  let generation=0;
  async function load(){
   const seq=++generation, data=await api('logs?category='+category.value+'&hours='+hours.value);
-  if(seq===generation)results.replaceChildren(table(['日時','分類','操作','HTTP'],data.rows.map(row=>[timestamp(row._time),row.category==='settings'?'設定変更':labels[row.category]||row.category,row.action,
+  if(seq===generation)results.replaceChildren(table(['日時','ユーザー','分類','操作','HTTP'],data.rows.map(row=>[timestamp(row._time),row.username || '—',row.category==='settings'?'設定変更':labels[row.category]||row.category,row.action,
     elementStatus(row.status)])));
  }
  category.onchange=hours.onchange=()=>perform(load);screen.append(controls(category,hours,button('再読み込み',load)),results);
