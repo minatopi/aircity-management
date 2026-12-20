@@ -48,6 +48,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  td::before{content:attr(data-label);font-size:12px;font-weight:700;color:#536681}
  td:last-child{border-bottom:0}td.empty{display:block}
 }
+[hidden]{display:none!important}
+.report-conversation{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.report-conversation li p{margin:4px 0 12px}
+.report-conversation textarea{display:block;width:100%;max-width:36rem;font:inherit;margin-top:5px}
 </style>
 <header><b>AIRCITY 管理サイト</b><div><span id="identity"></span> <button id="logout" hidden>ログアウト</button></div></header>
 <section id="login">
@@ -228,12 +232,54 @@ async function bans(screen){
 }
 async function reports(screen){
  const data=await api('reports');
+ const writable=profile.access.reports==='write';
+ const conversation=element('section',{class:'card report-conversation',hidden:''});
+ let selected,threadRevision=0;
+ async function openThread(item,focus=true){
+  const stamp=++threadRevision;
+  const report=await api('reports/'+item.id);
+  if(stamp!==threadRevision || !screen.isConnected)return;
+  selected=item.id;
+  conversation.hidden=false;
+  const title=element('h2',{tabindex:'-1'});
+  title.textContent=(item.reporter || '削除済みユーザー')+' の通報';
+  const replies=node('ol');
+  for(const reply of report.replies){
+   const line=node('li');
+   line.append(node('b',(reply.sender==='moderator'?'管理者':'通報者')+'　'+timestamp(reply.time)),node('p',reply.body));
+   replies.append(line);
+  }
+  const close=button('閉じる',()=>{selected=null;threadRevision++;conversation.hidden=true;});
+  conversation.replaceChildren(title,node('p',report.note),replies,close);
+  if(writable && item.reporter){
+   const form=node('form');
+   const response=element('textarea',{required:'',maxlength:'400',rows:'3'});
+   const send=element('button',{type:'submit',class:'primary'});
+   send.textContent='返信を送る';
+   form.append(field('通報者への返信',response),send);
+   form.onsubmit=event=>{
+    event.preventDefault();
+    const body=response.value.trim();
+    if(!body || send.disabled)return;
+    send.disabled=true;
+    perform(async()=>{
+     try{
+      await api('reports/'+item.id,'POST',{body});
+      if(selected===item.id)await openThread(item,false);
+     }finally{send.disabled=false;}
+    });
+   };
+   conversation.append(form);
+  }
+  if(focus)title.focus();
+ }
  screen.append(table(['日時','通報者','対象','内容','状態','操作'],data.reports.map(item=>[
   timestamp(item.time),item.reporter,item.target,item.note,item.state==='open'?'未対応':'対応済み',
-  profile.access.reports==='write'?button(item.state==='open'?'対応済みにする':'再開',async()=>{
-   await api('reports/'+item.id,'PUT',{state:item.state==='open'?'closed':'open'});await show('reports');
-  }):''
- ])));
+  controls(button('通報・返信を見る',()=>openThread(item)),
+   ...(writable?[button(item.state==='open'?'対応済みにする':'再開',async()=>{
+    await api('reports/'+item.id,'PUT',{state:item.state==='open'?'closed':'open'});await show('reports');
+   })]:[]))
+ ])),conversation);
 }
 async function logs(screen){
  const category=select([['','すべて'],['auth','認証'],['error','エラー'],['settings','設定変更'],['register','新規登録'],['delete','アカウント削除']],'');
